@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#07060e" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Faltas" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
+<title>Control de faltas</title>
+<script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      const target = params.get("hatch_target");
+      if (target === "tv" || target === "charm") root.dataset.hatchTarget = target;
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07060e; --bg2:#0d0b1e;
+  --ink:#f6f4ff; --muted:#a7a3c2; --muted2:#7c78a0;
+  --glass:rgba(255,255,255,.06); --glass2:rgba(255,255,255,.09);
+  --line:rgba(255,255,255,.12);
+  --green:#00e67a; --green-d:#00b35f;
+  --orange:#ff8a00; --orange-d:#e06f00;
+  --red:#ff2e4d; --red-d:#d81f3a;
+  --black:#000000;
+  --violet:#7c5cff; --cyan:#00d4ff; --pink:#ff4ecd;
+  --radius:26px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; font-family:"Outfit",system-ui,sans-serif; color:var(--ink); background:var(--bg);
+  padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  overflow-x:hidden; min-height:100vh;
+}
+/* ---------- Fondo vivo ---------- */
+.bg-fx{position:fixed; inset:0; z-index:-2; background:
+  radial-gradient(900px 600px at 110% -10%, rgba(124,92,255,.55), transparent 60%),
+  radial-gradient(800px 600px at -20% 20%, rgba(0,212,255,.28), transparent 60%),
+  radial-gradient(700px 700px at 50% 115%, rgba(255,78,205,.30), transparent 60%),
+  linear-gradient(180deg,#0a0818 0%, #07060e 55%, #05040a 100%);
+}
+.bg-grid{position:fixed; inset:0; z-index:-1; opacity:.35; pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px),linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(ellipse 90% 60% at 50% 0%, #000 30%, transparent 75%);
+          mask-image:radial-gradient(ellipse 90% 60% at 50% 0%, #000 30%, transparent 75%);
+}
+button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.75rem}
+button{font-family:inherit; cursor:pointer}
+.wrap{max-width:1060px; margin:0 auto; padding:22px 18px 56px}
+
+/* ---------- Cabecera ---------- */
+.hero{padding:14px 0 6px}
+.hero-top{display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.pill-live{display:inline-flex; align-items:center; gap:8px; font-size:.78rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#d9d4ff; background:rgba(124,92,255,.18); border:1px solid rgba(167,139,255,.45); padding:8px 12px; border-radius:999px}
+.pill-live i{width:8px;height:8px;border-radius:50%;background:var(--green); box-shadow:0 0 0 0 rgba(0,230,122,.7); animation:ping 1.8s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 9px rgba(0,230,122,0)}100%{box-shadow:0 0 0 0 rgba(0,230,122,0)}}
+.hero h1{
+  font-family:"Bricolage Grotesque",sans-serif; font-weight:800; letter-spacing:-.03em;
+  font-size:clamp(2.9rem,9vw,5.6rem); line-height:.92; margin:16px 0 10px; text-transform:uppercase;
+}
+.hero h1 .grad{background:linear-gradient(92deg,#00d4ff 0%,#7c5cff 38%,#ff4ecd 72%,#ff8a00 100%); -webkit-background-clip:text; background-clip:text; color:transparent}
+.hero p{color:var(--muted); font-size:clamp(1rem,2.6vw,1.15rem); line-height:1.55; max-width:620px; margin:0}
+.hero p strong{color:#fff}
+
+/* ---------- Panel global ---------- */
+.dashboard{
+  margin-top:26px; border-radius:32px; padding:22px; position:relative; overflow:hidden;
+  background:linear-gradient(145deg, rgba(255,255,255,.10), rgba(255,255,255,.03));
+  border:1px solid var(--line); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+  box-shadow:0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.14);
+  display:grid; grid-template-columns:auto 1fr; gap:24px; align-items:center;
+}
+.dashboard::after{content:""; position:absolute; inset:auto -60px -90px auto; width:280px;height:280px;border-radius:50%; background:radial-gradient(circle, var(--dash-glow,rgba(0,230,122,.35)), transparent 65%); pointer-events:none; transition:background .5s}
+.ring-box{position:relative; width:196px; height:196px; flex:none}
+.ring-box svg{width:100%;height:100%; transform:rotate(-90deg)}
+.ring-bg{fill:none; stroke:rgba(255,255,255,.10); stroke-width:13}
+.ring-fg{fill:none; stroke:var(--dash-color,var(--green)); stroke-width:13; stroke-linecap:round; stroke-dasharray:534; stroke-dashoffset:534; transition:stroke-dashoffset .9s cubic-bezier(.22,1,.36,1), stroke .4s; filter:drop-shadow(0 0 14px var(--dash-color,var(--green)))}
+.ring-center{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:18px}
+.ring-pct{font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:2.9rem; line-height:1; letter-spacing:-.03em}
+.ring-label{font-size:.72rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); margin-top:6px; line-height:1.35}
+.dash-info h2{font-family:"Bricolage Grotesque",sans-serif; font-size:clamp(1.5rem,4vw,2.1rem); line-height:1.05; margin:0 0 8px; letter-spacing:-.02em}
+.dash-info p{color:var(--muted); margin:0 0 18px; line-height:1.55; font-size:1rem}
+.dash-info p strong{color:#fff}
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+.stat{background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.09); border-radius:18px; padding:13px 14px}
+.stat b{display:block; font-family:"Bricolage Grotesque",sans-serif; font-size:1.55rem; line-height:1}
+.stat span{display:block; color:var(--muted); font-size:.78rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; margin-top:6px; line-height:1.3}
+
+/* Alerta global */
+.alert-banner{display:none; margin-top:16px; border-radius:20px; padding:16px 18px; font-weight:700; line-height:1.45; border:1px solid; align-items:flex-start; gap:12px}
+.alert-banner.show{display:flex; animation:slideIn .45s cubic-bezier(.22,1,.36,1)}
+.alert-banner .dot{width:12px;height:12px;border-radius:50%;flex:none;margin-top:5px}
+.alert-banner[data-level="orange"]{background:rgba(255,138,0,.14); border-color:rgba(255,138,0,.55); color:#ffd9a8}.alert-banner[data-level="orange"] .dot{background:var(--orange); box-shadow:0 0 16px var(--orange)}
+.alert-banner[data-level="red"]{background:rgba(255,46,77,.15); border-color:rgba(255,46,77,.6); color:#ffc2cc}.alert-banner[data-level="red"] .dot{background:var(--red); box-shadow:0 0 16px var(--red)}
+.alert-banner[data-level="black"]{background:#000; border-color:#fff; color:#fff}.alert-banner[data-level="black"] .dot{background:#fff; box-shadow:0 0 16px #fff}
+@keyframes slideIn{from{opacity:0; transform:translateY(-8px) scale(.98)}to{opacity:1; transform:none}}
+
+/* Leyenda */
+.legend{display:flex; flex-wrap:wrap; gap:8px; margin-top:18px}
+.legend span{display:inline-flex; align-items:center; gap:8px; font-size:.85rem; font-weight:700; padding:9px 13px; border-radius:999px; border:1px solid var(--line); background:rgba(255,255,255,.05)}
+.legend i{width:11px;height:11px;border-radius:50%}
+.legend .g i{background:var(--green); box-shadow:0 0 10px var(--green)} .legend .o i{background:var(--orange); box-shadow:0 0 10px var(--orange)} .legend .r i{background:var(--red); box-shadow:0 0 10px var(--red)} .legend .b i{background:#000; border:2px solid #fff}
+
+/* ---------- Ajuste de porcentaje del centro ---------- */
+.pct-setting{
+  margin-top:24px; border-radius:28px; padding:20px 22px; position:relative; overflow:hidden;
+  background:linear-gradient(120deg, rgba(0,212,255,.16), rgba(124,92,255,.20) 55%, rgba(255,78,205,.14));
+  border:1px solid rgba(167,139,255,.45);
+  box-shadow:0 16px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.14);
+  display:flex; align-items:center; gap:20px; flex-wrap:wrap;
+}
+.pct-setting .txt{flex:1 1 260px; min-width:0}
+.pct-setting h2{font-family:"Bricolage Grotesque",sans-serif; font-size:clamp(1.25rem,3.6vw,1.6rem); margin:0 0 5px; line-height:1.1; letter-spacing:-.01em}
+.pct-setting p{color:var(--muted); margin:0; line-height:1.5; font-size:.95rem}
+.pct-setting p strong{color:#fff}
+.pct-control{display:flex; align-items:center; gap:10px; flex:none}
+.pct-input-wrap{display:flex; align-items:center; gap:4px; background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.25); border-radius:18px; padding:6px 14px 6px 18px}
+.pct-input-wrap input{
+  width:74px; border:0; background:transparent; color:#fff; font-family:"Bricolage Grotesque",sans-serif;
+  font-weight:800; font-size:2rem; text-align:right; outline:none; padding:0; min-height:3rem;
+  -moz-appearance:textfield; appearance:textfield;
+}
+.pct-input-wrap input::-webkit-outer-spin-button,.pct-input-wrap input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.pct-input-wrap .sym{font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:1.5rem; color:#c4beff}
+.pct-step{display:flex; flex-direction:column; gap:8px}
+.pct-step button{
+  width:48px; height:48px; min-height:48px; border-radius:14px; border:1px solid var(--line);
+  background:rgba(255,255,255,.10); color:#fff; font-size:1.35rem; font-weight:800; line-height:1;
+}
+.pct-step button:active{transform:scale(.93)}
+.pct-chips{display:flex; gap:8px; flex-wrap:wrap; width:100%}
+.pct-chips button{
+  border-radius:999px; border:1px solid var(--line); background:rgba(0,0,0,.30); color:#d9d4ff;
+  font-weight:800; font-size:.92rem; padding:10px 16px; min-height:44px;
+}
+.pct-chips button.on{background:#fff; color:#0a0812; border-color:#fff; box-shadow:0 0 18px rgba(255,255,255,.35)}
+.pct-chips button:active{transform:scale(.95)}
+
+/* ---------- Sección asignaturas ---------- */
+.section-head{display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin:38px 0 16px; flex-wrap:wrap}
+.section-head h2{font-family:"Bricolage Grotesque",sans-serif; font-size:clamp(1.9rem,5vw,2.6rem); margin:0; letter-spacing:-.02em; text-transform:uppercase; line-height:1}
+.section-head p{color:var(--muted); margin:6px 0 0}
+.btn-add{
+  border:0; border-radius:999px; padding:14px 22px; font-weight:800; font-size:1rem; color:#0a0812;
+  background:linear-gradient(92deg,#00d4ff,#7c5cff 55%,#ff4ecd); color:#fff;
+  box-shadow:0 12px 30px rgba(124,92,255,.45); transition:transform .18s, box-shadow .18s;
+}
+.btn-add:active{transform:scale(.96)}
+
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px}
+
+/* Tarjeta asignatura */
+.card{
+  --c:var(--green); --c-dark:var(--green-d);
+  position:relative; border-radius:28px; padding:20px; overflow:hidden; isolation:isolate;
+  background:linear-gradient(155deg, rgba(255,255,255,.11), rgba(255,255,255,.03) 55%);
+  border:1px solid var(--line); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  box-shadow:0 18px 44px rgba(0,0,0,.42);
+  transition:transform .25s, border-color .3s, background .4s;
+}
+.card::before{content:""; position:absolute; inset:0 0 auto 0; height:6px; background:var(--c); box-shadow:0 0 22px var(--c); z-index:1}
+.card::after{content:""; position:absolute; width:220px;height:220px; border-radius:50%; right:-70px; top:-70px; background:radial-gradient(circle, var(--c), transparent 65%); opacity:.28; z-index:-1; transition:background .4s}
+.card[data-band="1"]{--c:var(--orange); --c-dark:var(--orange-d)}
+.card[data-band="2"]{--c:var(--red); --c-dark:var(--red-d)}
+.card[data-band="3"]{--c:#ffffff; --c-dark:#ffffff; background:#000; border-color:#fff; box-shadow:0 0 0 1px #fff, 0 22px 50px rgba(0,0,0,.8)}
+.card[data-band="3"]::after{opacity:.10}
+.card.pop{animation:pop .5s cubic-bezier(.22,1.4,.36,1)}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.035)}100%{transform:scale(1)}}
+.card.band-up{animation:bandUp .8s cubic-bezier(.22,1,.36,1)}
+@keyframes bandUp{0%{transform:scale(1)}20%{transform:scale(1.05) rotate(-.6deg)}45%{transform:scale(1.05) rotate(.6deg)}70%{transform:scale(1.02)}100%{transform:scale(1)}}
+
+.card-top{display:flex; justify-content:space-between; gap:12px; align-items:flex-start}
+.card h3{font-family:"Bricolage Grotesque",sans-serif; font-size:1.45rem; line-height:1.08; margin:2px 0 4px; letter-spacing:-.01em; word-break:break-word}
+.card .sub{color:var(--muted); font-size:.9rem; line-height:1.4}
+.card[data-band="3"] .sub{color:#bdbdbd}
+.band-badge{flex:none; font-size:.72rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; padding:8px 11px; border-radius:999px; background:var(--c); color:#06130b}
+.card[data-band="1"] .band-badge{color:#1d1000}.card[data-band="2"] .band-badge{color:#fff}.card[data-band="3"] .band-badge{background:#fff;color:#000}
+
+.card-mid{display:flex; align-items:center; gap:18px; margin:18px 0 6px}
+.mini-ring{position:relative; width:118px;height:118px; flex:none}
+.mini-ring svg{width:100%;height:100%; transform:rotate(-90deg)}
+.mini-ring .ring-bg{stroke-width:11}.mini-ring .ring-fg{stroke:var(--c); stroke-width:11; stroke-dasharray:314; filter:drop-shadow(0 0 10px var(--c))}
+.mini-center{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center}
+.mini-center b{font-family:"Bricolage Grotesque",sans-serif; font-size:1.55rem; line-height:1}
+.mini-center span{font-size:.62rem; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-top:3px}
+.big-numbers{display:flex; flex-direction:column; gap:10px; min-width:0}
+.big-numbers .row b{font-family:"Bricolage Grotesque",sans-serif; font-size:1.7rem; line-height:1; display:block}
+.big-numbers .row span{color:var(--muted); font-size:.78rem; font-weight:700; letter-spacing:.07em; text-transform:uppercase}
+.big-numbers .row.remaining b{color:var(--c)}
+.card[data-band="3"] .big-numbers .row.remaining b{color:#fff}
+
+.bar{height:12px; border-radius:999px; background:rgba(255,255,255,.10); overflow:hidden; margin:14px 0 6px; border:1px solid rgba(255,255,255,.07)}
+.bar i{display:block; height:100%; width:0%; border-radius:999px; background:linear-gradient(90deg, var(--c-dark), var(--c)); box-shadow:0 0 16px var(--c); transition:width .7s cubic-bezier(.22,1,.36,1)}
+.card-msg{font-weight:700; font-size:.95rem; line-height:1.45; margin:8px 0 0}
+.card[data-band="0"] .card-msg{color:#8ff5bd}.card[data-band="1"] .card-msg{color:#ffc98a}.card[data-band="2"] .card-msg{color:#ff9fb0}.card[data-band="3"] .card-msg{color:#fff}
+
+.actions{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px}
+.btn-abs{
+  border:0; border-radius:18px; padding:15px 10px; font-weight:800; font-size:1.08rem; min-height:56px;
+  transition:transform .15s, filter .15s;
+}
+.btn-abs:active{transform:scale(.95)}
+.btn-plus{background:var(--c); color:#06130b; box-shadow:0 10px 26px rgba(0,0,0,.35), 0 0 22px color-mix(in srgb, var(--c) 55%, transparent)}
+.card[data-band="1"] .btn-plus{color:#1d1000}.card[data-band="2"] .btn-plus{color:#fff}.card[data-band="3"] .btn-plus{background:#fff;color:#000}
+.btn-minus{background:rgba(255,255,255,.10); color:#fff; border:1px solid var(--line)}
+.card[data-band="3"] .btn-minus{background:#161616; border-color:#444}
+.btn-minus:disabled{opacity:.35}
+.mini-actions{display:flex; gap:8px; margin-top:12px}
+.mini-actions button{flex:1; border-radius:13px; border:1px solid var(--line); background:transparent; color:var(--muted); font-weight:700; font-size:.9rem; padding:10px; min-height:44px}
+.mini-actions button:active{transform:scale(.97)}
+.mini-actions .del{color:#ff8fa0}
+.confirm-row{display:none; margin-top:12px; gap:8px}
+.confirm-row.show{display:flex}
+.confirm-row button{flex:1; border-radius:13px; font-weight:800; padding:11px; min-height:46px; border:0}
+.confirm-row .yes{background:var(--red); color:#fff}.confirm-row .no{background:rgba(255,255,255,.12); color:#fff}
+
+/* Vacío */
+.empty{
+  border:2px dashed rgba(255,255,255,.22); border-radius:28px; padding:38px 24px; text-align:center;
+  background:rgba(255,255,255,.03);
+}
+.empty .big{font-family:"Bricolage Grotesque",sans-serif; font-size:1.7rem; margin:0 0 8px}
+.empty p{color:var(--muted); margin:0 auto; max-width:420px; line-height:1.55}
+
+/* Formulario */
+.form-card{
+  margin-top:22px; border-radius:28px; padding:22px; scroll-margin-top:20px;
+  background:linear-gradient(150deg, rgba(124,92,255,.20), rgba(255,255,255,.04) 55%);
+  border:1px solid rgba(167,139,255,.35); backdrop-filter:blur(14px);
+}
+.form-card h3{font-family:"Bricolage Grotesque",sans-serif; font-size:1.5rem; margin:0 0 6px}
+.form-card>p{color:var(--muted); margin:0 0 18px; line-height:1.5; font-size:.95rem}
+.form-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.field label{display:block; font-size:.8rem; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:#d9d4ff; margin-bottom:7px}
+.field input{
+  width:100%; border-radius:15px; border:1px solid var(--line); background:rgba(0,0,0,.35); color:#fff;
+  padding:13px 14px; font-size:1.05rem; font-family:inherit; font-weight:600; outline:none;
+}
+.field input:focus{border-color:#a78bff; box-shadow:0 0 0 3px rgba(124,92,255,.35)}
+.field .hint{color:var(--muted2); font-size:.8rem; margin-top:6px; line-height:1.4}
+.form-actions{display:flex; gap:10px; margin-top:18px; flex-wrap:wrap}
+.btn-save{border:0; border-radius:999px; padding:14px 26px; font-weight:800; font-size:1rem; background:#fff; color:#0a0812; min-height:50px}
+.btn-save:active{transform:scale(.96)}
+.btn-cancel{border:1px solid var(--line); border-radius:999px; padding:14px 20px; font-weight:700; background:transparent; color:#fff; min-height:50px; display:none}
+.form-error{display:none; margin-top:12px; color:#ff9fb0; font-weight:700; font-size:.92rem}
+.form-error.show{display:block}
+
+/* Toast */
+.toast{
+  position:fixed; left:50%; bottom:calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 18px); transform:translate(-50%,140%);
+  z-index:50; max-width:min(92vw,480px); width:max-content; border-radius:18px; padding:15px 18px; font-weight:800; line-height:1.4;
+  transition:transform .5s cubic-bezier(.22,1,.36,1); box-shadow:0 20px 50px rgba(0,0,0,.55); text-align:center; font-size:.98rem;
+}
+.toast.show{transform:translate(-50%,0)}
+.toast[data-level="orange"]{background:var(--orange); color:#1d1000}
+.toast[data-level="red"]{background:var(--red); color:#fff}
+.toast[data-level="black"]{background:#000; color:#fff; border:2px solid #fff}
+.toast[data-level="green"]{background:var(--green); color:#06130b}
+.toast[data-level="info"]{background:#1d1a33; color:#fff; border:1px solid var(--line)}
+
+.install-note{
+  margin-top:34px; border-radius:20px; padding:16px 18px; background:rgba(255,255,255,.045); border:1px solid var(--line);
+  color:var(--muted); font-size:.9rem; line-height:1.6;
+}
+.install-note strong{color:#fff}
+footer{color:var(--muted2); font-size:.82rem; text-align:center; margin-top:18px; line-height:1.5}
+
+@media (max-width:640px){
+  .dashboard{grid-template-columns:1fr; justify-items:center; text-align:center; padding:24px 18px}
+  .dash-info{text-align:center} .dash-info p{margin-left:auto;margin-right:auto}
+  .stats{width:100%}
+  .form-grid{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr}
+  .ring-box{width:210px;height:210px}
+  .section-head{align-items:flex-start; flex-direction:column}
+  .btn-add{width:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important; transition-duration:.01ms !important}
+}
+
+/* ============ WIDGET ============ */
+.widget{display:none}
+html[data-hatch-view="widget"] .app{display:none}
+html[data-hatch-view="widget"] .bg-fx, html[data-hatch-view="widget"] .bg-grid{display:none}
+html[data-hatch-view="widget"] .widget{display:flex; flex-direction:column; height:100vh; height:100dvh; padding:16px 24px 12px; font-family:"Outfit",system-ui,sans-serif; color:#f6f4ff; background:linear-gradient(150deg,#1b1545 0%,#0d0a22 60%,#07060e 100%)}
+html[data-hatch-view="widget"] body{background:transparent}
+.w-kicker{font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:#c4beff; white-space:nowrap}
+.w-pct{font-family:"Bricolage Grotesque",sans-serif; font-weight:800; font-size:48px; line-height:52px; letter-spacing:-.02em; margin-top:2px; color:#ffffff}
+.w-name{font-size:16px; font-weight:700; line-height:22px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#ffffff}
+.w-sub{font-size:13px; line-height:18px; color:#d5d1ef; margin-top:2px}
+html[data-hatch-size="small"] .w-pct, html[data-hatch-size="watch"] .w-pct, html[data-hatch-size="watch_round"] .w-pct{font-size:38px; line-height:42px}
+html[data-hatch-size="small"] .w-kicker, html[data-hatch-size="watch"] .w-kicker, html[data-hatch-size="watch_round"] .w-kicker{letter-spacing:.03em}
+html[data-hatch-size="small"] .w-name, html[data-hatch-size="watch"] .w-name, html[data-hatch-size="watch_round"] .w-name{font-size:14px; line-height:20px}
+html[data-hatch-size="small"] .widget, html[data-hatch-size="watch"] .widget, html[data-hatch-size="watch_round"] .widget{padding-left:16px; padding-right:16px}
+.w-bar{height:8px; border-radius:99px; background:rgba(127,127,160,.25); overflow:hidden; margin-top:10px}
+.w-bar i{display:block; height:100%; border-radius:99px}
+.w-rows{margin-top:10px; display:flex; flex-direction:column; gap:7px}
+.w-row{display:flex; justify-content:space-between; gap:10px; font-size:14px; line-height:20px}
+.w-row span:first-child{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; color:#f0edff}
+.w-row span:last-child{font-weight:800; flex:none}
+html[data-hatch-size="small"] .w-rows, html[data-hatch-size="watch"] .w-rows, html[data-hatch-size="watch_round"] .w-rows{display:none}
+html[data-hatch-size="small"] .w-bar, html[data-hatch-size="watch"] .w-bar{display:none}
+html[data-hatch-size="large"] .w-pct{font-size:48px}
+html[data-hatch-target="charm"] .widget{padding:10px}
+</style>
+</head>
+<body>
+<div class="bg-fx" aria-hidden="true"></div>
+<div class="bg-grid" aria-hidden="true"></div>
+
+<!-- ================= APP ================= -->
+<div class="app">
+  <main class="wrap">
+    <header class="hero">
+      <span class="pill-live"><i></i> Límite: <span class="dyn-pct">20 %</span> de las horas anuales</span>
+      <h1>Control<br>de <span class="grad">faltas</span></h1>
+      <p>Suma tus horas de falta y mira de un vistazo <strong>cuánto te queda antes del límite</strong>. El color lo dice todo: si cambia, es que te estás acercando.</p>
+    </header>
+
+    <section class="pct-setting" aria-label="Porcentaje permitido por tu centro">
+      <div class="txt">
+        <h2>⚙️ Porcentaje que permite tu centro</h2>
+        <p>Tu límite de faltas es el <strong class="dyn-pct">20 %</strong> de las horas anuales de cada asignatura. Si tu centro permite otro porcentaje, cámbialo aquí y <strong>todo se recalcula al instante</strong>.</p>
+      </div>
+      <div class="pct-control">
+        <div class="pct-input-wrap">
+          <input id="globalPct" type="number" inputmode="decimal" min="1" max="100" step="1" value="20" aria-label="Porcentaje que permite tu centro" />
+          <span class="sym">%</span>
+        </div>
+        <div class="pct-step">
+          <button type="button" id="pctUp" aria-label="Subir porcentaje">+</button>
+          <button type="button" id="pctDown" aria-label="Bajar porcentaje">−</button>
+        </div>
+      </div>
+      <div class="pct-chips" id="pctChips" aria-label="Porcentajes habituales">
+        <button type="button" data-pct="10">10 %</button>
+        <button type="button" data-pct="15">15 %</button>
+        <button type="button" data-pct="20">20 %</button>
+        <button type="button" data-pct="25">25 %</button>
+        <button type="button" data-pct="30">30 %</button>
+      </div>
+    </section>
+
+    <section class="dashboard" id="dashboard" aria-label="Resumen general">
+      <div class="ring-box" aria-hidden="true">
+        <svg viewBox="0 0 196 196">
+          <circle class="ring-bg" cx="98" cy="98" r="85"></circle>
+          <circle class="ring-fg" id="dashRing" cx="98" cy="98" r="85"></circle>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-pct" id="dashPct">—</div>
+          <div class="ring-label">peor asignatura<br>del límite</div>
+        </div>
+      </div>
+      <div class="dash-info">
+        <h2 id="dashTitle">Todavía no hay asignaturas</h2>
+        <p id="dashText">Añade tu primera asignatura con sus horas anuales y la app calculará sola tu límite de faltas: el <span class="dyn-pct">20 %</span> de esas horas.</p>
+        <div class="stats">
+          <div class="stat"><b id="statCount">0</b><span>Asignaturas</span></div>
+          <div class="stat"><b id="statAbsent">0 h</b><span>Horas de falta</span></div>
+          <div class="stat"><b id="statRisk">0</b><span>En riesgo</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="alert-banner" id="alertBanner" role="alert"><span class="dot"></span><span id="alertText"></span></div>
+
+    <div class="legend" aria-label="Significado de los colores">
+      <span class="g"><i></i> Verde · menos del 50 %</span>
+      <span class="o"><i></i> Naranja · 50–74 %</span>
+      <span class="r"><i></i> Rojo · 75–99 %</span>
+      <span class="b"><i></i> Negro · 100 % · límite alcanzado</span>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <h2>Tus asignaturas</h2>
+        <p>Pulsa <strong>+1 h de falta</strong> cada vez que faltes una hora.</p>
+      </div>
+      <button class="btn-add" id="btnGoForm" type="button">+ Añadir asignatura</button>
+    </div>
+
+    <section id="list" class="grid" aria-live="polite"></section>
+    <div id="emptyState" class="empty">
+      <p class="big">Nada por aquí… todavía 👀</p>
+      <p>Añade tu primera asignatura abajo: nombre y horas anuales. Del resto —el límite según tu porcentaje, lo que te queda y los colores— se encarga la app.</p>
+    </div>
+
+    <form class="form-card" id="subjectForm" novalidate>
+      <h3 id="formTitle">Añadir asignatura</h3>
+      <p>El límite se calcula solo: <strong style="color:#fff"><span class="dyn-pct">20 %</span> de las horas anuales</strong>. Ejemplo: con 100 horas al año y tu porcentaje actual, puedes faltar <strong style="color:#fff" id="formExample">20 horas</strong>.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="fName">Asignatura</label>
+          <input id="fName" type="text" placeholder="Ej.: Matemáticas" autocomplete="off" maxlength="60" />
+        </div>
+        <div class="field">
+          <label for="fAnnual">Horas anuales</label>
+          <input id="fAnnual" type="number" inputmode="decimal" min="0" step="0.5" placeholder="Ej.: 100" />
+          <div class="hint">Las horas totales de la asignatura en todo el curso.</div>
+        </div>
+        <div class="field">
+          <label for="fAbsent">Horas de falta ya acumuladas</label>
+          <input id="fAbsent" type="number" inputmode="decimal" min="0" step="0.5" placeholder="0" />
+          <div class="hint">Déjalo en 0 si empiezas de cero.</div>
+        </div>
+        <div class="field">
+          <label for="fPct">% propio de esta asignatura (opcional)</label>
+          <input id="fPct" type="number" inputmode="decimal" min="1" max="100" step="1" placeholder="El general" />
+          <div class="hint">Vacío = usa el porcentaje general (<span class="dyn-pct">20 %</span>). Pon otro solo si esta asignatura tiene una norma distinta.</div>
+        </div>
+      </div>
+      <div class="form-error" id="formError"></div>
+      <div class="form-actions">
+        <button class="btn-save" type="submit" id="btnSave">Guardar asignatura</button>
+        <button class="btn-cancel" type="button" id="btnCancelEdit">Cancelar edición</button>
+      </div>
+    </form>
+
+    <aside class="install-note">
+      <strong>📲 Instálala en tu iPhone:</strong> ábrela en <strong>Safari</strong>, toca <strong>Compartir</strong> y luego <strong>«Añadir a pantalla de inicio»</strong>. Se abrirá como una app desde su icono, y tus asignaturas quedan guardadas en este teléfono aunque la cierres.
+    </aside>
+
+    <footer>Tus datos se guardan solo en este dispositivo, sin cuentas ni registro.</footer>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<!-- ================= WIDGET ================= -->
+<section class="widget" id="widget" aria-label="Resumen de faltas">
+  <div class="w-kicker">Control de faltas</div>
+  <div class="w-pct" id="wPct">—</div>
+  <div class="w-name" id="wName">Sin asignaturas</div>
+  <div class="w-sub" id="wSub">Añade tu primera asignatura en la app</div>
+  <div class="w-bar"><i id="wBar"></i></div>
+  <div class="w-rows" id="wRows"></div>
+</section>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "control-faltas-v1";
+  var BANDS = [
+    { name:"Vas bien", color:"#00e67a", level:"green" },
+    { name:"Atención", color:"#ff8a00", level:"orange" },
+    { name:"Peligro", color:"#ff2e4d", level:"red" },
+    { name:"Límite alcanzado", color:"#ffffff", level:"black" }
+  ];
+
+  var globalPct = 20;
+
+  function validPct(v){ return isFinite(v) && v>0 && v<=100; }
+
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(!raw) return [];
+      var data = JSON.parse(raw);
+      var arr = null;
+      if(Array.isArray(data)){ arr = data; }
+      else if(data && Array.isArray(data.subjects)){
+        arr = data.subjects;
+        if(validPct(Number(data.globalPct))) globalPct = Number(data.globalPct);
+      }
+      if(!arr) return [];
+      return arr.filter(function(s){ return s && typeof s.name==="string" && isFinite(s.annual); }).map(function(s){
+        return { id:String(s.id||Date.now()+Math.random()), name:s.name, annual:Number(s.annual)||0, absent:Number(s.absent)||0,
+                 pct:(s.pct!=null && validPct(Number(s.pct))) ? Number(s.pct) : null };
+      });
+    }catch(e){ return []; }
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify({ globalPct:globalPct, subjects:subjects })); }catch(e){}
+  }
+
+  var subjects = load();
+  var editingId = null;
+  var pendingDelete = null;
+  var toastTimer = null;
+
+  function effPct(s){ return (s && s.pct!=null) ? s.pct : globalPct; }
+  function limitOf(s){ return s.annual * effPct(s) / 100; }
+  function pctOf(s){ var l = limitOf(s); if(l<=0) return 0; return (s.absent / l) * 100; }
+  function bandOf(pct){ if(pct>=100) return 3; if(pct>=75) return 2; if(pct>=50) return 1; return 0; }
+  function fmt(n){
+    var r = Math.round(n*10)/10;
+    return (r % 1 === 0 ? String(Math.round(r)) : String(r).replace(".", ","));
+  }
+  function esc(str){
+    return String(str).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; });
+  }
+  function worst(){
+    var w = null, wp = -1;
+    subjects.forEach(function(s){ var p = pctOf(s); if(p>wp){ wp=p; w=s; } });
+    return w ? { s:w, pct:wp } : null;
+  }
+
+  var listEl = document.getElementById("list");
+  var emptyEl = document.getElementById("emptyState");
+
+  function showToast(msg, level){
+    var t = document.getElementById("toast");
+    t.textContent = msg;
+    t.setAttribute("data-level", level || "info");
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 3600);
+  }
+
+  function bandMessage(s, pct, band){
+    var lim = limitOf(s), rem = lim - s.absent;
+    if(band===3) return "⛔ Has alcanzado el límite de " + fmt(lim) + " h" + (rem<0 ? " y te has pasado " + fmt(-rem) + " h." : ".");
+    if(band===2) return "🔴 Zona de peligro: te quedan solo " + fmt(rem) + " h de falta.";
+    if(band===1) return "🟠 Ya vas por la mitad del límite: te quedan " + fmt(rem) + " h.";
+    return "🟢 Vas bien: te quedan " + fmt(rem) + " h de falta.";
+  }
+
+  function render(){
+    /* Dashboard */
+    var w = worst();
+    var dash = document.getElementById("dashboard");
+    var ring = document.getElementById("dashRing");
+    var C = 534;
+    var totalAbsent = subjects.reduce(function(a,s){ return a + s.absent; }, 0);
+    var risk = subjects.filter(function(s){ return bandOf(pctOf(s))>=1; }).length;
+    document.getElementById("statCount").textContent = subjects.length;
+    document.getElementById("statAbsent").textContent = fmt(totalAbsent) + " h";
+    document.getElementById("statRisk").textContent = risk;
+
+    var banner = document.getElementById("alertBanner");
+    if(!w){
+      document.getElementById("dashPct").textContent = "—";
+      document.getElementById("dashTitle").textContent = "Todavía no hay asignaturas";
+      document.getElementById("dashText").innerHTML = "Añade tu primera asignatura con sus horas anuales y la app calculará sola tu límite de faltas: el <strong class=\"dyn-pct\">" + fmt(globalPct) + " %</strong> de esas horas.";
+      ring.style.strokeDashoffset = C;
+      dash.style.setProperty("--dash-color", "#00e67a");
+      dash.style.setProperty("--dash-glow", "rgba(0,230,122,.35)");
+      banner.className = "alert-banner"; banner.style.display = "none";
+    } else {
+      var pct = w.pct, band = bandOf(pct), col = BANDS[band].color;
+      var lim = limitOf(w.s), rem = lim - w.s.absent;
+      document.getElementById("dashPct").textContent = fmt(Math.min(pct,999)) + " %";
+      document.getElementById("dashTitle").textContent = band===0 ? "Todo bajo control 🎉" : (band===1 ? "Ojo: una asignatura va por la mitad ⚠️" : (band===2 ? "¡Peligro! Estás cerca del límite 🔴" : "⛔ Límite alcanzado"));
+      document.getElementById("dashText").innerHTML = "<strong>" + esc(w.s.name) + "</strong> es tu asignatura más justa: llevas <strong>" + fmt(w.s.absent) + " de " + fmt(lim) + " h</strong> permitidas" + (rem>=0 ? " y te quedan <strong>" + fmt(rem) + " h</strong>." : " y te has pasado <strong>" + fmt(-rem) + " h</strong>.");
+      ring.style.strokeDashoffset = C - (C * Math.min(pct,100) / 100);
+      dash.style.setProperty("--dash-color", band===3 ? "#ffffff" : col);
+      dash.style.setProperty("--dash-glow", band===3 ? "rgba(255,255,255,.3)" : col + "59");
+      if(band>=1){
+        banner.className = "alert-banner show";
+        banner.setAttribute("data-level", BANDS[band].level);
+        banner.style.display = "flex";
+        document.getElementById("alertText").textContent =
+          band===3 ? "⛔ " + w.s.name + ": has llegado al 100 % de tu límite de faltas (" + fmt(lim) + " h)." :
+          band===2 ? "🔴 " + w.s.name + " está al " + fmt(pct) + " % del límite: te quedan solo " + fmt(rem) + " h." :
+                     "🟠 " + w.s.name + " ha superado el 50 % del límite: te quedan " + fmt(rem) + " h.";
+      } else {
+        banner.className = "alert-banner"; banner.style.display = "none";
+      }
+    }
+
+    /* Tarjetas */
+    emptyEl.style.display = subjects.length ? "none" : "block";
+    listEl.innerHTML = subjects.map(function(s){
+      var lim = limitOf(s), pct = pctOf(s), band = bandOf(pct), rem = lim - s.absent;
+      var circ = 314, off = circ - (circ * Math.min(pct,100) / 100);
+      return '' +
+      '<article class="card" data-band="' + band + '" data-id="' + s.id + '">' +
+        '<div class="card-top"><div><h3>' + esc(s.name) + '</h3>' +
+        '<div class="sub">' + fmt(s.annual) + ' h al año · límite ' + fmt(effPct(s)) + ' %' + (s.pct!=null ? ' (propio)' : '') + ': <strong style="color:#fff">' + fmt(lim) + ' h</strong></div></div>' +
+        '<span class="band-badge">' + BANDS[band].name + '</span></div>' +
+        '<div class="card-mid">' +
+          '<div class="mini-ring"><svg viewBox="0 0 118 118"><circle class="ring-bg" cx="59" cy="59" r="50"></circle>' +
+          '<circle class="ring-fg" cx="59" cy="59" r="50" style="stroke-dashoffset:' + off + '"></circle></svg>' +
+          '<div class="mini-center"><b>' + fmt(Math.min(pct,999)) + ' %</b><span>del límite</span></div></div>' +
+          '<div class="big-numbers">' +
+            '<div class="row"><b>' + fmt(s.absent) + ' / ' + fmt(lim) + ' h</b><span>faltas / límite</span></div>' +
+            '<div class="row remaining"><b>' + (rem>=0 ? "Te quedan " + fmt(rem) + " h" : "Exceso: " + fmt(-rem) + " h") + '</b><span>' + (rem>=0 ? "antes del límite" : "por encima del límite") + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="bar"><i style="width:' + Math.min(pct,100) + '%"></i></div>' +
+        '<p class="card-msg">' + bandMessage(s, pct, band) + '</p>' +
+        '<div class="actions">' +
+          '<button type="button" class="btn-abs btn-plus" data-act="plus" data-id="' + s.id + '">+1 h de falta</button>' +
+          '<button type="button" class="btn-abs btn-minus" data-act="minus" data-id="' + s.id + '"' + (s.absent<=0 ? ' disabled' : '') + '>−1 h</button>' +
+        '</div>' +
+        '<div class="mini-actions">' +
+          '<button type="button" data-act="plus05" data-id="' + s.id + '">+0,5 h</button>' +
+          '<button type="button" data-act="edit" data-id="' + s.id + '">Editar</button>' +
+          '<button type="button" class="del" data-act="del" data-id="' + s.id + '">Borrar</button>' +
+        '</div>' +
+        '<div class="confirm-row" id="cf-' + s.id + '"><button type="button" class="yes" data-act="delYes" data-id="' + s.id + '">Sí, borrar</button><button type="button" class="no" data-act="delNo" data-id="' + s.id + '">Cancelar</button></div>' +
+      '</article>';
+    }).join("");
+
+    syncPctUI();
+    renderWidget();
+  }
+
+  function syncPctUI(){
+    var nodes = document.querySelectorAll(".dyn-pct");
+    for(var i=0;i<nodes.length;i++){ nodes[i].textContent = fmt(globalPct) + " %"; }
+    var ex = document.getElementById("formExample");
+    if(ex) ex.textContent = fmt(100 * globalPct / 100) + " horas";
+    var input = document.getElementById("globalPct");
+    if(input && document.activeElement !== input) input.value = globalPct;
+    var chips = document.querySelectorAll("#pctChips button[data-pct]");
+    for(var j=0;j<chips.length;j++){
+      chips[j].classList.toggle("on", Number(chips[j].getAttribute("data-pct")) === globalPct);
+    }
+  }
+
+  function setGlobalPct(v, announce){
+    var n = Math.round(Number(v)*10)/10;
+    if(!validPct(n)) return false;
+    var changed = n !== globalPct;
+    globalPct = n;
+    save(); render();
+    if(announce && changed) showToast("⚙️ Porcentaje actualizado al " + fmt(globalPct) + " %: todos los límites se han recalculado.", "info");
+    return true;
+  }
+
+  function renderWidget(){
+    var w = worst();
+    var pctEl = document.getElementById("wPct"), nameEl = document.getElementById("wName"),
+        subEl = document.getElementById("wSub"), barEl = document.getElementById("wBar"),
+        rowsEl = document.getElementById("wRows");
+    if(!w){
+      pctEl.textContent = "—"; pctEl.style.color = "";
+      nameEl.textContent = "Sin asignaturas";
+      subEl.textContent = "Añade tu primera asignatura en la app";
+      barEl.style.width = "0%";
+      rowsEl.innerHTML = "";
+      return;
+    }
+    var band = bandOf(w.pct), col = BANDS[band].color;
+    var lim = limitOf(w.s), rem = lim - w.s.absent;
+    pctEl.textContent = fmt(Math.min(w.pct,999)) + " %";
+    pctEl.style.color = band===3 ? "#ffffff" : col;
+    nameEl.textContent = w.s.name;
+    subEl.textContent = rem>=0 ? ("Te quedan " + fmt(rem) + " h de " + fmt(lim) + " h · " + BANDS[band].name) : ("Te has pasado " + fmt(-rem) + " h del límite");
+    barEl.style.width = Math.min(w.pct,100) + "%";
+    barEl.style.background = band===3 ? "#ffffff" : col;
+    var sorted = subjects.slice().sort(function(a,b){ return pctOf(b)-pctOf(a); }).slice(0,4);
+    rowsEl.innerHTML = sorted.map(function(s){
+      var p = pctOf(s), b = bandOf(p);
+      return '<div class="w-row"><span>' + esc(s.name) + '</span><span style="color:' + (b===3 ? "#fff" : BANDS[b].color) + '">' + fmt(Math.min(p,999)) + ' %</span></div>';
+    }).join("");
+  }
+
+  function find(id){ for(var i=0;i<subjects.length;i++){ if(subjects[i].id===id) return subjects[i]; } return null; }
+
+  function changeAbsent(id, delta){
+    var s = find(id); if(!s) return;
+    var before = bandOf(pctOf(s));
+    s.absent = Math.max(0, Math.round((s.absent + delta)*10)/10);
+    var after = bandOf(pctOf(s));
+    save(); render();
+    var card = listEl.querySelector('.card[data-id="' + id + '"]');
+    if(card){
+      card.classList.add(after>before ? "band-up" : "pop");
+      card.scrollIntoView({ block:"nearest", behavior:"smooth" });
+    }
+    if(after>before){
+      var lim = limitOf(s), rem = lim - s.absent;
+      if(after===1) showToast("🟠 " + s.name + ": has llegado al 50 % del límite. Te quedan " + fmt(rem) + " h.", "orange");
+      else if(after===2) showToast("🔴 " + s.name + ": ¡peligro! Estás al " + fmt(pctOf(s)) + " % del límite. Te quedan " + fmt(rem) + " h.", "red");
+      else if(after===3) showToast("⛔ " + s.name + ": has alcanzado el 100 % de tu límite de faltas.", "black");
+    }
+  }
+
+  listEl.addEventListener("click", function(ev){
+    var btn = ev.target.closest("button[data-act]");
+    if(!btn) return;
+    var id = btn.getAttribute("data-id"), act = btn.getAttribute("data-act");
+    if(act==="plus") changeAbsent(id, 1);
+    else if(act==="minus") changeAbsent(id, -1);
+    else if(act==="plus05") changeAbsent(id, 0.5);
+    else if(act==="edit"){
+      var s = find(id); if(!s) return;
+      editingId = id; pendingDelete = null;
+      document.getElementById("fName").value = s.name;
+      document.getElementById("fAnnual").value = s.annual;
+      document.getElementById("fAbsent").value = s.absent;
+      document.getElementById("fPct").value = (s.pct!=null ? s.pct : "");
+      document.getElementById("formTitle").textContent = "Editar asignatura";
+      document.getElementById("btnSave").textContent = "Guardar cambios";
+      document.getElementById("btnCancelEdit").style.display = "inline-block";
+      document.getElementById("subjectForm").scrollIntoView({ behavior:"smooth", block:"center" });
+    }
+    else if(act==="del"){
+      pendingDelete = id;
+      var row = document.getElementById("cf-" + id);
+      if(row) row.classList.add("show");
+    }
+    else if(act==="delNo"){
+      pendingDelete = null;
+      var row2 = document.getElementById("cf-" + id);
+      if(row2) row2.classList.remove("show");
+    }
+    else if(act==="delYes"){
+      subjects = subjects.filter(function(s){ return s.id!==id; });
+      if(editingId===id) resetForm();
+      pendingDelete = null;
+      save(); render();
+      showToast("Asignatura borrada.", "info");
+    }
+  });
+
+  function resetForm(){
+    editingId = null;
+    document.getElementById("subjectForm").reset();
+    document.getElementById("formTitle").textContent = "Añadir asignatura";
+    document.getElementById("btnSave").textContent = "Guardar asignatura";
+    document.getElementById("btnCancelEdit").style.display = "none";
+    document.getElementById("formError").className = "form-error";
+  }
+  document.getElementById("btnCancelEdit").addEventListener("click", resetForm);
+  document.getElementById("btnGoForm").addEventListener("click", function(){
+    document.getElementById("subjectForm").scrollIntoView({ behavior:"smooth", block:"center" });
+    setTimeout(function(){ document.getElementById("fName").focus({ preventScroll:true }); }, 350);
+  });
+
+  document.getElementById("subjectForm").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var name = document.getElementById("fName").value.trim();
+    var annual = parseFloat(String(document.getElementById("fAnnual").value).replace(",", "."));
+    var absentRaw = document.getElementById("fAbsent").value;
+    var absent = absentRaw==="" ? 0 : parseFloat(String(absentRaw).replace(",", "."));
+    var pctRaw = document.getElementById("fPct").value;
+    var ownPct = pctRaw==="" ? null : parseFloat(String(pctRaw).replace(",", "."));
+    var err = document.getElementById("formError");
+    function fail(msg){ err.textContent = msg; err.className = "form-error show"; }
+    if(!name) return fail("Escribe el nombre de la asignatura.");
+    if(!isFinite(annual) || annual<=0) return fail("Las horas anuales tienen que ser un número mayor que 0.");
+    if(!isFinite(absent) || absent<0) return fail("Las horas de falta no pueden ser negativas.");
+    if(ownPct!==null && !validPct(ownPct)) return fail("El porcentaje propio tiene que estar entre 1 y 100, o déjalo vacío para usar el general.");
+    err.className = "form-error";
+    var eff = ownPct!==null ? ownPct : globalPct;
+    if(editingId){
+      var s = find(editingId);
+      if(s){ s.name = name; s.annual = annual; s.absent = absent; s.pct = ownPct; }
+      showToast("✅ " + name + " actualizada.", "green");
+    } else {
+      subjects.push({ id: String(Date.now()) + Math.floor(Math.random()*9999), name:name, annual:annual, absent:absent, pct:ownPct });
+      showToast("✅ " + name + " añadida. Límite (" + fmt(eff) + " %): " + fmt(annual*eff/100) + " h de falta.", "green");
+    }
+    save(); resetForm(); render();
+    listEl.scrollIntoView({ behavior:"smooth", block:"start" });
+  });
+
+  /* Ajuste global de porcentaje */
+  var pctInput = document.getElementById("globalPct");
+  pctInput.addEventListener("input", function(){
+    var v = parseFloat(String(pctInput.value).replace(",", "."));
+    if(validPct(v)){ globalPct = Math.round(v*10)/10; save(); render(); }
+  });
+  pctInput.addEventListener("change", function(){
+    if(!setGlobalPct(parseFloat(String(pctInput.value).replace(",", ".")), true)){
+      pctInput.value = globalPct;
+      showToast("El porcentaje tiene que estar entre 1 y 100.", "red");
+    }
+  });
+  document.getElementById("pctUp").addEventListener("click", function(){ setGlobalPct(globalPct + 1, false); });
+  document.getElementById("pctDown").addEventListener("click", function(){ setGlobalPct(globalPct - 1, false); });
+  document.getElementById("pctChips").addEventListener("click", function(ev){
+    var b = ev.target.closest("button[data-pct]");
+    if(b) setGlobalPct(Number(b.getAttribute("data-pct")), true);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
